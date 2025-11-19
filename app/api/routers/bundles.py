@@ -146,3 +146,33 @@ def download_bundle(bundle_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Bundle file"})
     filename = os.path.basename(b.output_path)
     return FileResponse(b.output_path, media_type="application/zip", filename=filename)
+
+
+@bundles_router.delete("/{bundle_id}", status_code=204)
+def delete_bundle(bundle_id: str, db: Session = Depends(get_db)):
+    """Delete a bundle and its associated file artifacts."""
+    b = db.get(Bundle, bundle_id)
+    if not b:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Bundle"})
+
+    # Delete the physical bundle file if it exists
+    if b.output_path and os.path.exists(b.output_path):
+        try:
+            os.remove(b.output_path)
+        except Exception as e:
+            # Log but don't fail - orphaned files can be cleaned up later
+            pass
+
+    # Delete the database record
+    project_id = b.project_id
+    db.delete(b)
+    db.commit()
+
+    # Publish event
+    publish_event(
+        project_id=project_id,
+        event_type="bundle.deleted",
+        payload={"bundle_id": bundle_id}
+    )
+
+    return None

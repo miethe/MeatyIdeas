@@ -162,6 +162,34 @@ def bundle_create(project: str, all: bool = typer.Option(True, help="Include all
 
 
 @app.command()
+def bundle_delete(bundle_id: str):
+    """Delete a bundle by ID."""
+    cfg, s = client()
+    r = s.delete(f"{cfg.api_base}/bundles/{bundle_id}")
+    if r.status_code not in (200, 204):
+        typer.echo("Delete failed", err=True)
+        raise typer.Exit(code=1)
+    typer.echo("Bundle deleted")
+
+
+@app.command()
+def bundle_list(project: str):
+    """List all bundles for a project."""
+    cfg, s = client()
+    p = find_project_by_slug(s, cfg.api_base, project)
+    if not p:
+        typer.echo("Project not found", err=True)
+        raise typer.Exit(code=1)
+    r = s.get(f"{cfg.api_base}/projects/{p['id']}/bundles")
+    r.raise_for_status()
+    bundles = r.json()
+    for b in bundles:
+        status = b.get("status", "unknown")
+        created = b.get("created_at", "")
+        typer.echo(f"{b['id']}\t{status}\t{created}")
+
+
+@app.command()
 def jobs_watch(id: str):
     """Watch a job until completion, printing status updates."""
     cfg, s = client()

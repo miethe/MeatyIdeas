@@ -9,6 +9,7 @@ from sqlalchemy import text
 from .db import engine, init_db
 from .app_logging import setup_logging
 from .models import *  # noqa
+from .middleware import RateLimitMiddleware
 from .routers import projects, files, search, artifacts, bundles
 from .routers import dirs as dirs_router
 from .routers import repos as repos_router
@@ -42,6 +43,13 @@ app.add_middleware(
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
+)
+
+# Add rate limiting middleware
+app.add_middleware(
+    RateLimitMiddleware,
+    requests_per_minute=1000,
+    requests_per_minute_unauth=100,
 )
 
 
